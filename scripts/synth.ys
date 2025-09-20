@@ -1,0 +1,37 @@
+# synth.ys - Minimal Yosys synthesis script for fullAdder (Sky130 HD)
+# Usage: yosys scripts/synth.ys
+
+# Read RTL sources
+read_verilog rtl/*.v
+
+# Read target liberty (typical corner) (migrated: use local sky130hd copy; sky130A tree no longer required)
+read_liberty -lib sky130hd/sky130hd_tt.lib
+
+# Define top module
+hierarchy -top fullAdder
+
+# Generic synthesis passes
+proc; opt
+fsm; opt
+memory; opt
+techmap; opt
+
+# Map sequential / combinational logic
+dfflibmap -liberty sky130hd/sky130hd_tt.lib
+abc       -liberty sky130hd/sky130hd_tt.lib
+opt
+
+# Normalize constants & map tie cells
+setundef -zero
+hilomap -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__conb_1 LO
+
+# (Small design) flatten for simplicity
+flatten
+clean -purge
+
+# Reports
+stat -liberty sky130hd/sky130hd_tt.lib
+tee -o build/reports/stat.txt stat -liberty sky130hd/sky130hd_tt.lib
+
+# Output synthesized netlist
+write_verilog build/synth.v
